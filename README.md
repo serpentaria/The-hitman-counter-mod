@@ -14,7 +14,7 @@ A small in-game overlay mod for **HITMAN World of Assassination**, built with th
 
 ## Install (no development tools needed)
 
-1. Open the [v1.0.1 release page](https://github.com/serpentaria/The-hitman-counter-mod/releases/tag/v1.0.1) and download **HitmanCounter.zip** under **Assets**. This is the tested release; do not download the repository's **Source code** archives.
+1. Open the [v1.0.1 release page](https://github.com/serpentaria/The-hitman-counter-mod/releases/tag/v1.0.1) and download **HitmanCounter.zip** under **Assets**.
 2. Extract the entire ZIP, open PowerShell in the extracted folder, and run:
 
    ```powershell
@@ -56,7 +56,7 @@ Building is only needed if you want to modify the mod. This project builds again
 
 ### Установка без средств разработки
 
-1. Откройте страницу релиза [v1.0.1](https://github.com/serpentaria/The-hitman-counter-mod/releases/tag/v1.0.1) и скачайте **HitmanCounter.zip** в разделе **Assets**. Это проверенный релиз; не скачивайте архивы **Source code**.
+1. Откройте страницу релиза [v1.0.1](https://github.com/serpentaria/The-hitman-counter-mod/releases/tag/v1.0.1) и скачайте **HitmanCounter.zip** в разделе **Assets**.
 2. Распакуйте ZIP целиком, откройте PowerShell в распакованной папке и выполните:
 
    ```powershell
