@@ -12,31 +12,35 @@ A small in-game overlay mod for **HITMAN World of Assassination**, built with th
 - Finding a body alone does not trigger the compromised warning.
 - The overlay background opacity is set to `0.96`.
 
-## Requirements
+## Install (no development tools needed)
 
-- HITMAN World of Assassination for Windows.
-- The ZHM Mod SDK loader installed in the game's `Retail` directory.
-- Visual Studio with the **Desktop development with C++** workload and the dependencies required by the ZHM Mod SDK.
-
-## Build and install
-
-This repository contains the mod source, not a standalone loader. To build it:
-
-1. Install the [ZHM Mod SDK loader](https://github.com/OrfeasZ/ZHMModSDK#usage-mod-loader--mods) by following its instructions.
-2. Clone the [ZHM Mod SDK repository](https://github.com/OrfeasZ/ZHMModSDK) with its submodules.
-3. Copy `CMakeLists.txt`, `The hitman counter mod.cpp`, and `The hitman counter mod.h` from this repository into `Mods/HitmanCounter` in the SDK checkout.
-4. Add `HitmanCounter` once to the `MODS` list in the SDK's root `CMakeLists.txt`.
-5. From the SDK root, configure the Release preset and build this mod. Replace the placeholder with the root directory of your game installation (not its `Retail` subdirectory):
+1. Download **HitmanCounter.zip** from the [latest release](https://github.com/serpentaria/The-hitman-counter-mod/releases/latest) and extract the entire archive.
+2. Open PowerShell in the extracted folder and run:
 
    ```powershell
-   cmake --preset x64-Release -DGAME_INSTALL_PATH="<HITMAN 3 installation directory>"
-   cmake --build --preset x64-Release --target HitmanCounter
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-HitmanCounter.ps1
    ```
 
-6. Copy the resulting `HitmanCounter.dll` from `_build/x64-Release/Mods/HitmanCounter` into `<HITMAN 3 installation directory>/Retail/mods`. Keep the SDK loader installed; the mod DLL alone is not sufficient.
-7. Launch the game, enable **HitmanCounter** in the SDK mod-selection dialog, load a mission, and press **F4**.
+3. The installer will find the standard Steam installation automatically. If it cannot, select the game's `Retail` folder (the one containing `HITMAN3.exe`) in the folder picker. Confirm the destination before files are copied.
+4. Start the game, enable **HitmanCounter** in the ZHM Mod SDK mod selection, load a mission, and press **F4**.
 
-The SDK build may require additional setup. See the [ZHM Mod SDK documentation](https://github.com/OrfeasZ/ZHMModSDK) for its current prerequisites and build notes. This project does not include SDK binaries.
+The package includes the ZHM Mod SDK loader and its bundled mods, so you do not need Visual Studio, CMake, or a separate SDK download. The installer preserves unrelated files and mods; existing files with matching names are updated. If Windows denies access to the game folder, run PowerShell as Administrator and repeat the command.
+
+## Build from source
+
+Building is only needed if you want to modify the mod. This project builds against the community [ZHM Mod SDK](https://github.com/OrfeasZ/ZHMModSDK) and requires Visual Studio with the **Desktop development with C++** workload and the SDK's dependencies.
+
+1. Clone the ZHM Mod SDK repository with its submodules.
+2. Copy `CMakeLists.txt`, `The hitman counter mod.cpp`, and `The hitman counter mod.h` from this repository into `Mods/HitmanCounter` in the SDK checkout.
+3. Add `HitmanCounter` once to the `MODS` list in the SDK's root `CMakeLists.txt`.
+4. From the SDK root, configure and build the mod:
+
+   ```powershell
+   cmake --preset x64-Release
+   cmake --build _build/x64-Release --target HitmanCounter
+   ```
+
+5. Copy `_build/x64-Release/Mods/HitmanCounter/HitmanCounter.dll` into `<HITMAN 3 installation directory>/Retail/mods`.
 
 ## Русский
 
@@ -50,28 +54,34 @@ The SDK build may require additional setup. See the [ZHM Mod SDK documentation](
 - Одно лишь обнаружение тела не вызывает предупреждение.
 - Непрозрачность фона окна — `0.96`.
 
-### Требования
+### Установка без средств разработки
 
-- HITMAN World of Assassination для Windows.
-- Установленный загрузчик ZHM Mod SDK в папку `Retail` игры.
-- Visual Studio с workload **Разработка классических приложений на C++** и зависимости, необходимые ZHM Mod SDK.
-
-### Сборка и установка
-
-В репозитории находятся исходники мода, а не самостоятельный загрузчик.
-
-1. Установите [загрузчик ZHM Mod SDK](https://github.com/OrfeasZ/ZHMModSDK#usage-mod-loader--mods) по официальной инструкции.
-2. Склонируйте [репозиторий ZHM Mod SDK](https://github.com/OrfeasZ/ZHMModSDK) вместе с его submodules.
-3. Скопируйте `CMakeLists.txt`, `The hitman counter mod.cpp` и `The hitman counter mod.h` из этого репозитория в `Mods/HitmanCounter` внутри папки SDK.
-4. Один раз добавьте `HitmanCounter` в список `MODS` в корневом `CMakeLists.txt` SDK.
-5. В PowerShell из корневой папки SDK настройте Release и соберите мод. Вместо примера укажите корневую папку игры, а не её подпапку `Retail`:
+1. Скачайте **HitmanCounter.zip** со [страницы последнего релиза](https://github.com/serpentaria/The-hitman-counter-mod/releases/latest) и распакуйте архив целиком.
+2. Откройте PowerShell в распакованной папке и выполните:
 
    ```powershell
-   cmake --preset x64-Release -DGAME_INSTALL_PATH="<путь к папке HITMAN 3>"
-   cmake --build --preset x64-Release --target HitmanCounter
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-HitmanCounter.ps1
    ```
 
-6. Скопируйте полученный `HitmanCounter.dll` из `_build/x64-Release/Mods/HitmanCounter` в `<папка HITMAN 3>/Retail/mods`. Загрузчик SDK должен оставаться установленным — одной DLL мода недостаточно.
-7. Запустите игру, включите **HitmanCounter** в окне выбора модов SDK, загрузите миссию и нажмите **F4**.
+3. Установщик автоматически найдёт стандартную установку Steam. Если не найдёт — выберите папку `Retail` игры (в ней находится `HITMAN3.exe`) в появившемся окне. Перед копированием подтвердите выбранное расположение.
+4. Запустите игру, включите **HitmanCounter** в окне выбора модов ZHM Mod SDK, загрузите миссию и нажмите **F4**.
 
-Для дополнительных требований и примечаний по сборке смотрите актуальную [документацию ZHM Mod SDK](https://github.com/OrfeasZ/ZHMModSDK). Бинарные файлы SDK в этот репозиторий не входят.
+В архив уже входят загрузчик ZHM Mod SDK и его комплектные моды, поэтому устанавливать Visual Studio, CMake или отдельно скачивать SDK не требуется. Установщик сохраняет остальные файлы и моды; одноимённые файлы SDK будут обновлены. Если Windows запретит запись в папку игры, запустите PowerShell от имени администратора и повторите команду.
+
+### Сборка из исходников
+
+Собирать мод нужно только при желании изменить его. Для сборки требуются Visual Studio с workload **Разработка классических приложений на C++**, зависимости SDK и [ZHM Mod SDK](https://github.com/OrfeasZ/ZHMModSDK).
+
+1. Склонируйте репозиторий ZHM Mod SDK вместе с его submodules.
+2. Скопируйте `CMakeLists.txt`, `The hitman counter mod.cpp` и `The hitman counter mod.h` из этого репозитория в `Mods/HitmanCounter` внутри папки SDK.
+3. Один раз добавьте `HitmanCounter` в список `MODS` в корневом `CMakeLists.txt` SDK.
+4. Из корневой папки SDK настройте и соберите мод:
+
+   ```powershell
+   cmake --preset x64-Release
+   cmake --build _build/x64-Release --target HitmanCounter
+   ```
+
+5. Скопируйте `_build/x64-Release/Mods/HitmanCounter/HitmanCounter.dll` в `<папка HITMAN 3>/Retail/mods`.
+
+Бинарные файлы и компоненты ZHM Mod SDK в проект не входят в исходный репозиторий; они включаются в готовый архив релиза для удобства установки.

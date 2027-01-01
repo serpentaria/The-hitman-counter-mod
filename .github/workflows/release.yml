@@ -1,0 +1,113 @@
+name: Build and publish installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out Hitman Counter
+        uses: actions/checkout@v4
+
+      - name: Check out ZHM Mod SDK
+        uses: actions/checkout@v4
+        with:
+          repository: OrfeasZ/ZHMModSDK
+          ref: master
+          path: _sdk-src
+          submodules: recursive
+
+      - name: Install CMake and Ninja
+        uses: lukka/get-cmake@latest
+
+      - name: Install Rust nightly
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+
+      - name: Set up MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Add mod to SDK and configure
+        shell: pwsh
+        run: |
+          $sdkRoot = Join-Path $env:GITHUB_WORKSPACE '_sdk-src'
+          $sdkCMake = Join-Path $sdkRoot 'CMakeLists.txt'
+          $cmakeText = [System.IO.File]::ReadAllText($sdkCMake)
+          if ($cmakeText -notmatch '(?m)^\s*HitmanCounter\s*$') {
+              $advancedRatingLine = '(?m)^([ \t]*AdvancedRating[ \t]*)$'
+              if (-not [regex]::IsMatch($cmakeText, $advancedRatingLine)) {
+                  throw 'Could not find the MODS insertion point in the ZHM Mod SDK CMakeLists.txt.'
+              }
+              $cmakeText = [regex]::Replace($cmakeText, $advancedRatingLine, '$1' + "`r`n        HitmanCounter", 1)
+              [System.IO.File]::WriteAllText($sdkCMake, $cmakeText, [System.Text.UTF8Encoding]::new($false))
+          }
+
+          $modDirectory = Join-Path $sdkRoot 'Mods\HitmanCounter'
+          New-Item -ItemType Directory -Force -Path $modDirectory | Out-Null
+          foreach ($fileName in @('CMakeLists.txt', 'The hitman counter mod.cpp', 'The hitman counter mod.h')) {
+              Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $fileName) -Destination $modDirectory
+          }
+
+          Push-Location $sdkRoot
+          try {
+              cmake --preset x64-Release .
+              if ($LASTEXITCODE -ne 0) { throw 'ZHM Mod SDK CMake configuration failed.' }
+          }
+          finally {
+              Pop-Location
+          }
+
+      - name: Build and install SDK with Hitman Counter
+        shell: pwsh
+        run: |
+          Push-Location (Join-Path $env:GITHUB_WORKSPACE '_sdk-src')
+          try {
+              cmake --build _build/x64-Release -j12
+              if ($LASTEXITCODE -ne 0) { throw 'ZHM Mod SDK build failed.' }
+              cmake --install _build/x64-Release
+              if ($LASTEXITCODE -ne 0) { throw 'ZHM Mod SDK install step failed.' }
+          }
+          finally {
+              Pop-Location
+          }
+
+      - name: Assemble portable game installer
+        shell: pwsh
+        run: |
+          $sdkRoot = Join-Path $env:GITHUB_WORKSPACE '_sdk-src'
+          $installRoot = Join-Path $sdkRoot '_install\x64-Release'
+          $packageRoot = Join-Path $env:GITHUB_WORKSPACE '_dist\HitmanCounter'
+          $retailPayload = Join-Path $packageRoot 'Retail'
+          New-Item -ItemType Directory -Force -Path $retailPayload | Out-Null
+
+          Copy-Item -Path (Join-Path $installRoot 'bin\*') -Destination $retailPayload -Recurse -Force
+          Copy-Item -LiteralPath (Join-Path $installRoot 'licenses') -Destination $packageRoot -Recurse -Force
+          Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'Install-HitmanCounter.ps1') -Destination $packageRoot
+          Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'README.md') -Destination $packageRoot
+          Copy-Item -LiteralPath (Join-Path $sdkRoot 'LICENSE') -Destination (Join-Path $packageRoot 'ZHMModSDK-LICENSE')
+
+          $sdkCommit = git -C $sdkRoot rev-parse HEAD
+          Set-Content -LiteralPath (Join-Path $packageRoot 'ZHMModSDK-COMMIT.txt') -Value "ZHM Mod SDK source commit: $sdkCommit" -Encoding utf8
+
+          $archivePath = Join-Path $env:GITHUB_WORKSPACE 'HitmanCounter.zip'
+          Compress-Archive -Path (Join-Path $packageRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal
+          if (-not (Test-Path -LiteralPath (Join-Path $retailPayload 'mods\HitmanCounter.dll'))) {
+              throw 'The packaged HitmanCounter.dll was not produced.'
+          }
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: HitmanCounter.zip
+          fail_on_unmatched_files: true
