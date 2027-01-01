@@ -92,8 +92,8 @@ $retailPath = Get-GameRetailPath -SelectedPath $GamePath
 Write-Host ''
 Write-Host 'Hitman Counter installer' -ForegroundColor Cyan
 Write-Host "Game folder: $retailPath"
-Write-Host 'The ZHM Mod SDK loader and bundled SDK mods will be installed or updated.'
-Write-Host 'Existing files with the same names will be replaced; unrelated game files and mods are left untouched.'
+Write-Host 'The ZHM Mod SDK loader and HitmanCounter will be installed or updated.'
+Write-Host 'This package does not include the SDK sample mods. Existing unrelated game files and mods are left untouched.'
 Write-Host ''
 $confirmation = Read-Host 'Continue? [Y/N]'
 if ($confirmation -notin @('Y', 'y', 'Yes', 'yes')) {

@@ -14,7 +14,7 @@ A small in-game overlay mod for **HITMAN World of Assassination**, built with th
 
 ## Install (no development tools needed)
 
-1. Open the [v1.0.1 release page](https://github.com/serpentaria/The-hitman-counter-mod/releases/tag/v1.0.1) and download **HitmanCounter.zip** under **Assets**.
+1. Open the [latest release page](https://github.com/serpentaria/The-hitman-counter-mod/releases/latest) and download **HitmanCounter.zip** under **Assets**.
 2. Extract the entire ZIP, open PowerShell in the extracted folder, and run:
 
    ```powershell
@@ -24,7 +24,7 @@ A small in-game overlay mod for **HITMAN World of Assassination**, built with th
 3. The installer will find the standard Steam installation automatically. If it cannot, select the game's `Retail` folder (the one containing `HITMAN3.exe`) in the folder picker. Confirm the destination before files are copied.
 4. Start the game, enable **HitmanCounter** in the ZHM Mod SDK mod selection, load a mission, and press **F4**.
 
-The package includes the ZHM Mod SDK loader and its bundled mods, so you do not need Visual Studio, CMake, or a separate SDK download. The installer preserves unrelated files and mods; existing files with matching names are updated. If Windows denies access to the game folder, run PowerShell as Administrator and repeat the command.
+The package includes the ZHM Mod SDK loader and HitmanCounter, but not the SDK's sample mods. You do not need Visual Studio, CMake, or a separate SDK download. The installer preserves unrelated files and mods; existing files with matching names are updated. If Windows denies access to the game folder, run PowerShell as Administrator and repeat the command.
 
 ## Build from source
 
@@ -56,7 +56,7 @@ Building is only needed if you want to modify the mod. This project builds again
 
 ### Установка без средств разработки
 
-1. Откройте страницу релиза [v1.0.1](https://github.com/serpentaria/The-hitman-counter-mod/releases/tag/v1.0.1) и скачайте **HitmanCounter.zip** в разделе **Assets**.
+1. Откройте страницу [последнего релиза](https://github.com/serpentaria/The-hitman-counter-mod/releases/latest) и скачайте **HitmanCounter.zip** в разделе **Assets**.
 2. Распакуйте ZIP целиком, откройте PowerShell в распакованной папке и выполните:
 
    ```powershell
@@ -66,7 +66,7 @@ Building is only needed if you want to modify the mod. This project builds again
 3. Установщик автоматически найдёт стандартную установку Steam. Если не найдёт — выберите папку `Retail` игры (в ней находится `HITMAN3.exe`) в появившемся окне. Перед копированием подтвердите выбранное расположение.
 4. Запустите игру, включите **HitmanCounter** в окне выбора модов ZHM Mod SDK, загрузите миссию и нажмите **F4**.
 
-В архив уже входят загрузчик ZHM Mod SDK и его комплектные моды, поэтому устанавливать Visual Studio, CMake или отдельно скачивать SDK не требуется. Установщик сохраняет остальные файлы и моды; одноимённые файлы SDK будут обновлены. Если Windows запретит запись в папку игры, запустите PowerShell от имени администратора и повторите команду.
+В архив уже входят загрузчик ZHM Mod SDK и HitmanCounter, но не комплектные примеры модов SDK. Устанавливать Visual Studio, CMake или отдельно скачивать SDK не требуется. Установщик сохраняет остальные файлы и моды; одноимённые файлы SDK будут обновлены. Если Windows запретит запись в папку игры, запустите PowerShell от имени администратора и повторите команду.
 
 ### Сборка из исходников
 

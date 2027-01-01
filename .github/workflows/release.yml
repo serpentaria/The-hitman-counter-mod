@@ -69,18 +69,25 @@ jobs:
       - name: Assemble portable game installer
         shell: pwsh
         run: |
+          $sdkRuntime = Join-Path $env:GITHUB_WORKSPACE '_sdk-runtime'
           $packageRoot = Join-Path $env:GITHUB_WORKSPACE '_dist\HitmanCounter'
           $retailPayload = Join-Path $packageRoot 'Retail'
           New-Item -ItemType Directory -Force -Path $retailPayload | Out-Null
-          Copy-Item -Path (Join-Path $env:GITHUB_WORKSPACE '_sdk-runtime\*') -Destination $retailPayload -Recurse -Force
-          Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE '_build\release\HitmanCounter.dll') -Destination (Join-Path $retailPayload 'mods\HitmanCounter.dll') -Force
+
+          Get-ChildItem -LiteralPath $sdkRuntime -File | Copy-Item -Destination $retailPayload -Force
+          Copy-Item -LiteralPath (Join-Path $sdkRuntime 'licenses') -Destination $retailPayload -Recurse -Force
+          $modDirectory = Join-Path $retailPayload 'mods'
+          New-Item -ItemType Directory -Force -Path $modDirectory | Out-Null
+          Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE '_build\release\HitmanCounter.dll') -Destination (Join-Path $modDirectory 'HitmanCounter.dll') -Force
           Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'Install-HitmanCounter.ps1') -Destination $packageRoot
           Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'README.md') -Destination $packageRoot
           Set-Content -LiteralPath (Join-Path $packageRoot 'ZHMModSDK-VERSION.txt') -Value "ZHM Mod SDK release: $env:ZHM_SDK_VERSION" -Encoding utf8
 
-          if (-not (Test-Path -LiteralPath (Join-Path $retailPayload 'dinput8.dll'))) { throw 'The SDK loader is missing from the package.' }
-          if (-not (Test-Path -LiteralPath (Join-Path $retailPayload 'ZHMModSDK.dll'))) { throw 'The SDK runtime is missing from the package.' }
+          foreach ($requiredFile in @('dinput8.dll', 'ZHMModSDK.dll', 'ResourceLib_HM3.dll', 'crashpad_handler.exe')) {
+              if (-not (Test-Path -LiteralPath (Join-Path $retailPayload $requiredFile))) { throw "Required SDK runtime file is missing: $requiredFile" }
+          }
           if (-not (Test-Path -LiteralPath (Join-Path $retailPayload 'mods\HitmanCounter.dll'))) { throw 'The mod DLL is missing from the package.' }
+          if ((Get-ChildItem -LiteralPath $modDirectory -File).Count -ne 1) { throw 'The package must contain only HitmanCounter in Retail/mods.' }
 
           $archivePath = Join-Path $env:GITHUB_WORKSPACE 'HitmanCounter.zip'
           Compress-Archive -Path (Join-Path $packageRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal
