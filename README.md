@@ -14,8 +14,8 @@ A small in-game overlay mod for **HITMAN World of Assassination**, built with th
 
 ## Install (no development tools needed)
 
-1. Download **HitmanCounter.zip** from the [latest release](https://github.com/serpentaria/The-hitman-counter-mod/releases/latest) and extract the entire archive.
-2. Open PowerShell in the extracted folder and run:
+1. Open the [v1.0.1 release page](https://github.com/serpentaria/The-hitman-counter-mod/releases/tag/v1.0.1) and download **HitmanCounter.zip** under **Assets**. This is the tested release; do not download the repository's **Source code** archives.
+2. Extract the entire ZIP, open PowerShell in the extracted folder, and run:
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-HitmanCounter.ps1
@@ -56,8 +56,8 @@ Building is only needed if you want to modify the mod. This project builds again
 
 ### Установка без средств разработки
 
-1. Скачайте **HitmanCounter.zip** со [страницы последнего релиза](https://github.com/serpentaria/The-hitman-counter-mod/releases/latest) и распакуйте архив целиком.
-2. Откройте PowerShell в распакованной папке и выполните:
+1. Откройте страницу релиза [v1.0.1](https://github.com/serpentaria/The-hitman-counter-mod/releases/tag/v1.0.1) и скачайте **HitmanCounter.zip** в разделе **Assets**. Это проверенный релиз; не скачивайте архивы **Source code**.
+2. Распакуйте ZIP целиком, откройте PowerShell в распакованной папке и выполните:
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-HitmanCounter.ps1
