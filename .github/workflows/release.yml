@@ -8,102 +8,82 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: hitman-counter-release-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ZHM_SDK_VERSION: v4.2.1
+  DIRECTX_HEADERS_VERSION: v1.619.5
+
 jobs:
   build-release:
     runs-on: windows-latest
+    timeout-minutes: 30
 
     steps:
       - name: Check out Hitman Counter
         uses: actions/checkout@v4
 
-      - name: Check out ZHM Mod SDK
-        uses: actions/checkout@v4
-        with:
-          repository: OrfeasZ/ZHMModSDK
-          ref: master
-          path: _sdk-src
-          submodules: recursive
-
       - name: Install CMake and Ninja
         uses: lukka/get-cmake@latest
 
-      - name: Install Rust nightly
-        uses: dtolnay/rust-toolchain@nightly
-        with:
-          components: rust-src
+      - name: Download prebuilt ZHM Mod SDK packages
+        shell: pwsh
+        run: |
+          $sdkVersion = $env:ZHM_SDK_VERSION
+          $devPackage = Join-Path $env:GITHUB_WORKSPACE 'DevPkg-ZHMModSDK.zip'
+          $runtimePackage = Join-Path $env:GITHUB_WORKSPACE 'ZHMModSDK-Release.zip'
+          $directXPackage = Join-Path $env:GITHUB_WORKSPACE 'DirectX-Headers.zip'
+          curl.exe --fail --location --silent --show-error "https://github.com/OrfeasZ/ZHMModSDK/releases/download/$sdkVersion/DevPkg-ZHMModSDK.zip" --output $devPackage
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the official ZHM Mod SDK developer package.' }
+          curl.exe --fail --location --silent --show-error "https://github.com/OrfeasZ/ZHMModSDK/releases/download/$sdkVersion/ZHMModSDK-Release.zip" --output $runtimePackage
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the official ZHM Mod SDK runtime package.' }
+          curl.exe --fail --location --silent --show-error "https://github.com/microsoft/DirectX-Headers/archive/refs/tags/$env:DIRECTX_HEADERS_VERSION.zip" --output $directXPackage
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the pinned DirectX-Headers package.' }
+
+          Expand-Archive -LiteralPath $devPackage -DestinationPath (Join-Path $env:GITHUB_WORKSPACE '_sdk-dev')
+          Expand-Archive -LiteralPath $runtimePackage -DestinationPath (Join-Path $env:GITHUB_WORKSPACE '_sdk-runtime')
+          Expand-Archive -LiteralPath $directXPackage -DestinationPath (Join-Path $env:GITHUB_WORKSPACE '_directx-headers')
 
       - name: Set up MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
 
-      - name: Add mod to SDK and configure
+      - name: Build only HitmanCounter
         shell: pwsh
         run: |
-          $sdkRoot = Join-Path $env:GITHUB_WORKSPACE '_sdk-src'
-          $sdkCMake = Join-Path $sdkRoot 'CMakeLists.txt'
-          $cmakeText = [System.IO.File]::ReadAllText($sdkCMake)
-          if ($cmakeText -notmatch '(?m)^\s*HitmanCounter\s*$') {
-              $advancedRatingLine = '(?m)^([ \t]*AdvancedRating[ \t]*)$'
-              if (-not [regex]::IsMatch($cmakeText, $advancedRatingLine)) {
-                  throw 'Could not find the MODS insertion point in the ZHM Mod SDK CMakeLists.txt.'
-              }
-              $cmakeText = [regex]::Replace($cmakeText, $advancedRatingLine, '$1' + "`r`n        HitmanCounter", 1)
-              [System.IO.File]::WriteAllText($sdkCMake, $cmakeText, [System.Text.UTF8Encoding]::new($false))
-          }
+          $devPackage = Join-Path $env:GITHUB_WORKSPACE '_sdk-dev'
+          $directXHeaders = Join-Path $env:GITHUB_WORKSPACE "_directx-headers\DirectX-Headers-$($env:DIRECTX_HEADERS_VERSION.TrimStart('v'))\include"
+          cmake -S . -B _build/release -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
+            -DZHMMODSDK_DEV_PKG="$devPackage" `
+            -DDIRECTX_HEADERS_INCLUDE_DIR="$directXHeaders"
+          if ($LASTEXITCODE -ne 0) { throw 'HitmanCounter CMake configuration failed.' }
 
-          $modDirectory = Join-Path $sdkRoot 'Mods\HitmanCounter'
-          New-Item -ItemType Directory -Force -Path $modDirectory | Out-Null
-          foreach ($fileName in @('CMakeLists.txt', 'The hitman counter mod.cpp', 'The hitman counter mod.h')) {
-              Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $fileName) -Destination $modDirectory
-          }
-
-          Push-Location $sdkRoot
-          try {
-              cmake --preset x64-Release .
-              if ($LASTEXITCODE -ne 0) { throw 'ZHM Mod SDK CMake configuration failed.' }
-          }
-          finally {
-              Pop-Location
-          }
-
-      - name: Build and install SDK with Hitman Counter
-        shell: pwsh
-        run: |
-          Push-Location (Join-Path $env:GITHUB_WORKSPACE '_sdk-src')
-          try {
-              cmake --build _build/x64-Release -j12
-              if ($LASTEXITCODE -ne 0) { throw 'ZHM Mod SDK build failed.' }
-              cmake --install _build/x64-Release
-              if ($LASTEXITCODE -ne 0) { throw 'ZHM Mod SDK install step failed.' }
-          }
-          finally {
-              Pop-Location
-          }
+          cmake --build _build/release --target HitmanCounter --parallel 4
+          if ($LASTEXITCODE -ne 0) { throw 'HitmanCounter compilation failed.' }
 
       - name: Assemble portable game installer
         shell: pwsh
         run: |
-          $sdkRoot = Join-Path $env:GITHUB_WORKSPACE '_sdk-src'
-          $installRoot = Join-Path $sdkRoot '_install\x64-Release'
           $packageRoot = Join-Path $env:GITHUB_WORKSPACE '_dist\HitmanCounter'
           $retailPayload = Join-Path $packageRoot 'Retail'
           New-Item -ItemType Directory -Force -Path $retailPayload | Out-Null
-
-          Copy-Item -Path (Join-Path $installRoot 'bin\*') -Destination $retailPayload -Recurse -Force
-          Copy-Item -LiteralPath (Join-Path $installRoot 'licenses') -Destination $packageRoot -Recurse -Force
+          Copy-Item -Path (Join-Path $env:GITHUB_WORKSPACE '_sdk-runtime\*') -Destination $retailPayload -Recurse -Force
+          Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE '_build\release\HitmanCounter.dll') -Destination (Join-Path $retailPayload 'mods\HitmanCounter.dll') -Force
           Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'Install-HitmanCounter.ps1') -Destination $packageRoot
           Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'README.md') -Destination $packageRoot
-          Copy-Item -LiteralPath (Join-Path $sdkRoot 'LICENSE') -Destination (Join-Path $packageRoot 'ZHMModSDK-LICENSE')
+          Set-Content -LiteralPath (Join-Path $packageRoot 'ZHMModSDK-VERSION.txt') -Value "ZHM Mod SDK release: $env:ZHM_SDK_VERSION" -Encoding utf8
 
-          $sdkCommit = git -C $sdkRoot rev-parse HEAD
-          Set-Content -LiteralPath (Join-Path $packageRoot 'ZHMModSDK-COMMIT.txt') -Value "ZHM Mod SDK source commit: $sdkCommit" -Encoding utf8
+          if (-not (Test-Path -LiteralPath (Join-Path $retailPayload 'dinput8.dll'))) { throw 'The SDK loader is missing from the package.' }
+          if (-not (Test-Path -LiteralPath (Join-Path $retailPayload 'ZHMModSDK.dll'))) { throw 'The SDK runtime is missing from the package.' }
+          if (-not (Test-Path -LiteralPath (Join-Path $retailPayload 'mods\HitmanCounter.dll'))) { throw 'The mod DLL is missing from the package.' }
 
           $archivePath = Join-Path $env:GITHUB_WORKSPACE 'HitmanCounter.zip'
           Compress-Archive -Path (Join-Path $packageRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal
-          if (-not (Test-Path -LiteralPath (Join-Path $retailPayload 'mods\HitmanCounter.dll'))) {
-              throw 'The packaged HitmanCounter.dll was not produced.'
-          }
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
