@@ -12,12 +12,25 @@
 #include <string>
 
 namespace {
-constexpr std::array<int, 11> kToggleKeys = {
-    VK_F1, VK_F2, VK_F3, VK_F4, VK_F6, VK_F7, VK_F8, VK_F9, VK_F10, VK_F11, VK_F12
-};
-constexpr const char* kToggleKeyNames = "F1\0F2\0F3\0F4\0F6\0F7\0F8\0F9\0F10\0F11\0F12\0";
-constexpr const char* kAnchorNames = "Top left\0Top right\0Bottom left\0Bottom right\0";
-constexpr const char* kColorNames = "White\0Green\0Cyan\0";
+bool IsMouseVirtualKey(int virtualKey) {
+    return virtualKey == VK_LBUTTON || virtualKey == VK_RBUTTON || virtualKey == VK_MBUTTON ||
+        virtualKey == VK_XBUTTON1 || virtualKey == VK_XBUTTON2;
+}
+
+std::string GetVirtualKeyName(int virtualKey) {
+    const UINT scanCode = MapVirtualKeyW(static_cast<UINT>(virtualKey), MAPVK_VK_TO_VSC);
+    const LPARAM keyData = static_cast<LPARAM>((scanCode << 16) | (virtualKey == VK_LEFT || virtualKey == VK_UP ||
+        virtualKey == VK_RIGHT || virtualKey == VK_DOWN || virtualKey == VK_PRIOR || virtualKey == VK_NEXT ||
+        virtualKey == VK_END || virtualKey == VK_HOME || virtualKey == VK_INSERT || virtualKey == VK_DELETE ? 1u << 24 : 0));
+    std::array<wchar_t, 64> wideName = {};
+    if (GetKeyNameTextW(static_cast<LONG>(keyData), wideName.data(), static_cast<int>(wideName.size())) <= 0) {
+        return "Key " + std::to_string(virtualKey);
+    }
+
+    std::array<char, 128> name = {};
+    const int nameLength = WideCharToMultiByte(CP_UTF8, 0, wideName.data(), -1, name.data(), static_cast<int>(name.size()), nullptr, nullptr);
+    return nameLength > 0 ? std::string(name.data()) : "Key " + std::to_string(virtualKey);
+}
 
 std::wstring GetSettingsPath() {
     static int moduleAddressAnchor = 0;
@@ -53,11 +66,6 @@ float ReadFloatSetting(const std::wstring& path, const wchar_t* name, float fall
 
     return std::clamp(parsedValue, minimum, maximum);
 }
-
-int GetToggleKeyIndex(int virtualKey) {
-    const auto key = std::find(kToggleKeys.begin(), kToggleKeys.end(), virtualKey);
-    return key == kToggleKeys.end() ? 3 : static_cast<int>(std::distance(kToggleKeys.begin(), key));
-}
 }
 
 void HitmanCounter::Init() {
@@ -69,13 +77,19 @@ void HitmanCounter::Init() {
 }
 
 void HitmanCounter::OnDrawUI(bool) {
-    const bool toggleKeyDown = (GetAsyncKeyState(m_ToggleVirtualKey) & 0x8000) != 0;
-    if (toggleKeyDown && !m_ToggleKeyWasDown) {
+    for (int virtualKey = 1; virtualKey < static_cast<int>(m_KeyWasDown.size()); ++virtualKey) {
+        const bool keyDown = (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
+        m_KeyPressedThisFrame[virtualKey] = keyDown && !m_KeyWasDown[virtualKey];
+        m_KeyWasDown[virtualKey] = keyDown;
+    }
+
+    const bool toggleKeyDown = m_KeyWasDown[m_ToggleVirtualKey];
+    if (!m_CapturingToggleKey && toggleKeyDown && !m_ToggleKeyWasDown) {
         m_Visible = !m_Visible;
     }
     m_ToggleKeyWasDown = toggleKeyDown;
 
-    const bool settingsKeyDown = (GetAsyncKeyState(VK_F5) & 0x8000) != 0;
+    const bool settingsKeyDown = m_KeyWasDown[VK_F5];
     if (settingsKeyDown && !m_SettingsKeyWasDown) {
         m_SettingsVisible = !m_SettingsVisible;
     }
@@ -94,22 +108,11 @@ void HitmanCounter::OnDrawUI(bool) {
     ReleaseSRWLockShared(&m_StateLock);
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    constexpr float windowPadding = 12.0f;
-    const ImVec2 anchorPivot(
-        (m_Anchor % 2) == 0 ? 0.0f : 1.0f,
-        m_Anchor < 2 ? 0.0f : 1.0f
+    ImGui::SetNextWindowPos(
+        ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - 12.0f, viewport->WorkPos.y + 12.0f),
+        ImGuiCond_FirstUseEver,
+        ImVec2(1.0f, 0.0f)
     );
-    const ImVec2 anchorPosition(
-        anchorPivot.x == 0.0f ? viewport->WorkPos.x + windowPadding : viewport->WorkPos.x + viewport->WorkSize.x - windowPadding,
-        anchorPivot.y == 0.0f ? viewport->WorkPos.y + windowPadding : viewport->WorkPos.y + viewport->WorkSize.y - windowPadding
-    );
-    if (m_SnapWindowToAnchor) {
-        ImGui::SetNextWindowPos(anchorPosition, ImGuiCond_Always, anchorPivot);
-        m_SnapWindowToAnchor = false;
-    }
-    else {
-        ImGui::SetNextWindowPos(anchorPosition, ImGuiCond_FirstUseEver, anchorPivot);
-    }
     ImGui::SetNextWindowBgAlpha(m_BackgroundOpacity);
 
     constexpr ImGuiWindowFlags windowFlags =
@@ -119,12 +122,7 @@ void HitmanCounter::OnDrawUI(bool) {
 
     if (ImGui::Begin("Hitman Counter", nullptr, windowFlags)) {
         ImGui::SetWindowFontScale(m_FontScale);
-        constexpr std::array<ImVec4, 3> textColors = {
-            ImVec4(1.0f, 1.0f, 1.0f, 1.0f),
-            ImVec4(0.35f, 1.0f, 0.45f, 1.0f),
-            ImVec4(0.35f, 0.85f, 1.0f, 1.0f)
-        };
-        ImGui::TextColored(textColors[m_TextColor], "Живые NPC: %u", livingNpcCount);
+        ImGui::TextColored(ImVec4(m_TextColor[0], m_TextColor[1], m_TextColor[2], 1.0f), "Alive NPCs: %u", livingNpcCount);
         if (compromised) {
             ImGui::Spacing();
             ImGui::TextColored(ImVec4(1.0f, 0.18f, 0.12f, 1.0f), "YOU HAVE BEEN COMPROMISED");
@@ -146,19 +144,27 @@ void HitmanCounter::DrawSettingsWindow() {
 
     ImGui::TextUnformatted("Overlay options (F5 toggles this menu)");
     bool settingsChanged = false;
-    const bool anchorChanged = ImGui::Combo("Anchor", &m_Anchor, kAnchorNames);
-    settingsChanged |= anchorChanged;
-    if (anchorChanged) {
-        m_SnapWindowToAnchor = true;
-    }
     settingsChanged |= ImGui::SliderFloat("Background opacity", &m_BackgroundOpacity, 0.25f, 1.0f, "%.2f");
     settingsChanged |= ImGui::SliderFloat("Font size", &m_FontScale, 0.75f, 2.0f, "%.2fx");
-    settingsChanged |= ImGui::Combo("Normal text color", &m_TextColor, kColorNames);
+    settingsChanged |= ImGui::ColorPicker3("Text color", m_TextColor);
 
-    int toggleKeyIndex = GetToggleKeyIndex(m_ToggleVirtualKey);
-    if (ImGui::Combo("Overlay toggle key", &toggleKeyIndex, kToggleKeyNames)) {
-        m_ToggleVirtualKey = kToggleKeys[static_cast<size_t>(toggleKeyIndex)];
-        settingsChanged = true;
+    if (m_CapturingToggleKey) {
+        ImGui::TextUnformatted("Press any keyboard key...");
+        for (int virtualKey = 1; virtualKey < static_cast<int>(m_KeyPressedThisFrame.size()); ++virtualKey) {
+            if (m_KeyPressedThisFrame[virtualKey] && !IsMouseVirtualKey(virtualKey)) {
+                m_ToggleVirtualKey = virtualKey;
+                m_ToggleKeyWasDown = m_KeyWasDown[virtualKey];
+                m_CapturingToggleKey = false;
+                settingsChanged = true;
+                break;
+            }
+        }
+    }
+    else {
+        const std::string buttonLabel = "Overlay toggle key: " + GetVirtualKeyName(m_ToggleVirtualKey);
+        if (ImGui::Button(buttonLabel.c_str())) {
+            m_CapturingToggleKey = true;
+        }
     }
 
     ImGui::TextUnformatted("Drag the overlay by its title bar to reposition it.");
@@ -177,10 +183,11 @@ void HitmanCounter::LoadSettings() {
 
     m_BackgroundOpacity = ReadFloatSetting(path, L"BackgroundOpacity", 0.96f, 0.25f, 1.0f);
     m_FontScale = ReadFloatSetting(path, L"FontScale", 1.0f, 0.75f, 2.0f);
-    m_Anchor = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"Overlay", L"Anchor", 1, path.c_str())), 0, 3);
-    m_TextColor = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"Overlay", L"TextColor", 0, path.c_str())), 0, 2);
+    m_TextColor[0] = ReadFloatSetting(path, L"TextColorR", 1.0f, 0.0f, 1.0f);
+    m_TextColor[1] = ReadFloatSetting(path, L"TextColorG", 1.0f, 0.0f, 1.0f);
+    m_TextColor[2] = ReadFloatSetting(path, L"TextColorB", 1.0f, 0.0f, 1.0f);
     const int toggleKey = static_cast<int>(GetPrivateProfileIntW(L"Overlay", L"ToggleKey", VK_F4, path.c_str()));
-    m_ToggleVirtualKey = kToggleKeys[static_cast<size_t>(GetToggleKeyIndex(toggleKey))];
+    m_ToggleVirtualKey = toggleKey > 0 && toggleKey < static_cast<int>(m_KeyWasDown.size()) && !IsMouseVirtualKey(toggleKey) ? toggleKey : VK_F4;
 }
 
 void HitmanCounter::SaveSettings() const {
@@ -195,8 +202,9 @@ void HitmanCounter::SaveSettings() const {
     const bool saved =
         writeSetting(L"BackgroundOpacity", std::to_wstring(m_BackgroundOpacity)) &
         writeSetting(L"FontScale", std::to_wstring(m_FontScale)) &
-        writeSetting(L"Anchor", std::to_wstring(m_Anchor)) &
-        writeSetting(L"TextColor", std::to_wstring(m_TextColor)) &
+        writeSetting(L"TextColorR", std::to_wstring(m_TextColor[0])) &
+        writeSetting(L"TextColorG", std::to_wstring(m_TextColor[1])) &
+        writeSetting(L"TextColorB", std::to_wstring(m_TextColor[2])) &
         writeSetting(L"ToggleKey", std::to_wstring(m_ToggleVirtualKey));
     if (!saved) {
         OutputDebugStringW(L"HitmanCounter: failed to save settings to HitmanCounter.ini.\n");
