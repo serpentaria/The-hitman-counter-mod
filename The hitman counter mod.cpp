@@ -108,11 +108,15 @@ void HitmanCounter::OnDrawUI(bool) {
     ReleaseSRWLockShared(&m_StateLock);
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    constexpr float windowPadding = 12.0f;
+    const float overlayWidth = std::max(1.0f, std::min(360.0f, viewport->WorkSize.x - windowPadding * 2.0f));
+    const float maximumHeight = std::max(1.0f, viewport->WorkSize.y - windowPadding * 2.0f);
     ImGui::SetNextWindowPos(
-        ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - 12.0f, viewport->WorkPos.y + 12.0f),
+        ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - windowPadding, viewport->WorkPos.y + windowPadding),
         ImGuiCond_FirstUseEver,
         ImVec2(1.0f, 0.0f)
     );
+    ImGui::SetNextWindowSizeConstraints(ImVec2(overlayWidth, 0.0f), ImVec2(overlayWidth, maximumHeight));
     ImGui::SetNextWindowBgAlpha(m_BackgroundOpacity);
 
     constexpr ImGuiWindowFlags windowFlags =
@@ -125,7 +129,9 @@ void HitmanCounter::OnDrawUI(bool) {
         ImGui::TextColored(ImVec4(m_TextColor[0], m_TextColor[1], m_TextColor[2], 1.0f), "Alive NPCs: %u", livingNpcCount);
         if (compromised) {
             ImGui::Spacing();
+            ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + ImGui::GetContentRegionAvail().x);
             ImGui::TextColored(ImVec4(1.0f, 0.18f, 0.12f, 1.0f), "YOU HAVE BEEN COMPROMISED");
+            ImGui::PopTextWrapPos();
         }
         ImGui::SetWindowFontScale(1.0f);
     }
@@ -199,13 +205,13 @@ void HitmanCounter::SaveSettings() const {
     const auto writeSetting = [&path](const wchar_t* name, const std::wstring& value) {
         return WritePrivateProfileStringW(L"Overlay", name, value.c_str(), path.c_str()) != FALSE;
     };
-    const bool saved =
-        writeSetting(L"BackgroundOpacity", std::to_wstring(m_BackgroundOpacity)) &
-        writeSetting(L"FontScale", std::to_wstring(m_FontScale)) &
-        writeSetting(L"TextColorR", std::to_wstring(m_TextColor[0])) &
-        writeSetting(L"TextColorG", std::to_wstring(m_TextColor[1])) &
-        writeSetting(L"TextColorB", std::to_wstring(m_TextColor[2])) &
-        writeSetting(L"ToggleKey", std::to_wstring(m_ToggleVirtualKey));
+    bool saved = true;
+    saved = writeSetting(L"BackgroundOpacity", std::to_wstring(m_BackgroundOpacity)) && saved;
+    saved = writeSetting(L"FontScale", std::to_wstring(m_FontScale)) && saved;
+    saved = writeSetting(L"TextColorR", std::to_wstring(m_TextColor[0])) && saved;
+    saved = writeSetting(L"TextColorG", std::to_wstring(m_TextColor[1])) && saved;
+    saved = writeSetting(L"TextColorB", std::to_wstring(m_TextColor[2])) && saved;
+    saved = writeSetting(L"ToggleKey", std::to_wstring(m_ToggleVirtualKey)) && saved;
     if (!saved) {
         OutputDebugStringW(L"HitmanCounter: failed to save settings to HitmanCounter.ini.\n");
     }
