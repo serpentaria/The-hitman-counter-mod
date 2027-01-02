@@ -1,6 +1,8 @@
 [CmdletBinding()]
 param(
-	[string]$GamePath
+	[string]$GamePath,
+	[ValidateSet('Auto', 'Steam', 'EGS')]
+	[string]$Store = 'Auto'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -49,17 +51,66 @@ function Get-SteamLibraryPaths {
 	return $null
 }
 
+function Get-EpicGamePath {
+	$manifestDirectory = Join-Path $env:ProgramData 'Epic\EpicGamesLauncher\Data\Manifests'
+	if (Test-Path -LiteralPath $manifestDirectory) {
+		foreach ($manifestPath in Get-ChildItem -LiteralPath $manifestDirectory -Filter '*.item' -File) {
+			try {
+				$manifest = Get-Content -LiteralPath $manifestPath.FullName -Raw | ConvertFrom-Json
+			}
+			catch {
+				Write-Warning "Could not read Epic Games manifest '$($manifestPath.FullName)': $($_.Exception.Message)"
+				continue
+			}
+
+			if (($manifest.AppName -like '*HITMAN*' -or $manifest.DisplayName -like '*HITMAN*') -and $manifest.InstallLocation) {
+				$retailPath = Join-Path $manifest.InstallLocation 'Retail'
+				if (Test-Path -LiteralPath (Join-Path $retailPath 'HITMAN3.exe')) {
+					return $manifest.InstallLocation
+				}
+			}
+		}
+	}
+
+	$epicRoots = @(
+		(Join-Path $env:ProgramFiles 'EpicGames\HITMAN3'),
+		(Join-Path $env:ProgramFiles 'Epic Games\HITMAN3')
+	)
+	if (${env:ProgramFiles(x86)}) {
+		$epicRoots += (Join-Path ${env:ProgramFiles(x86)} 'EpicGames\HITMAN3')
+		$epicRoots += (Join-Path ${env:ProgramFiles(x86)} 'Epic Games\HITMAN3')
+	}
+
+	foreach ($candidate in $epicRoots) {
+		if (Test-Path -LiteralPath (Join-Path $candidate 'Retail\HITMAN3.exe')) {
+			return $candidate
+		}
+	}
+
+	return $null
+}
+
 function Get-GameRetailPath {
-	param([string]$SelectedPath)
+	param(
+		[string]$SelectedPath,
+		[string]$Launcher
+	)
 
 	if (-not $SelectedPath) {
-		$SelectedPath = Get-SteamLibraryPaths
+		switch ($Launcher) {
+			'Steam' { $SelectedPath = Get-SteamLibraryPaths }
+			'EGS' { $SelectedPath = Get-EpicGamePath }
+			'Auto' {
+				$SelectedPath = Get-SteamLibraryPaths
+				if (-not $SelectedPath) { $SelectedPath = Get-EpicGamePath }
+			}
+		}
 	}
 
 	if (-not $SelectedPath) {
 		Add-Type -AssemblyName System.Windows.Forms
 		$dialog = [System.Windows.Forms.FolderBrowserDialog]::new()
-		$dialog.Description = 'Select the HITMAN 3 Retail folder (the folder containing HITMAN3.exe).'
+		$dialog.Description = 'Select the HITMAN 3 Retail folder (the folder containing HITMAN3.exe), or its parent game folder.'
 		$dialog.ShowNewFolderButton = $false
 		if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
 			throw 'Installation cancelled: no game folder was selected.'
@@ -87,10 +138,21 @@ if (-not (Test-Path -LiteralPath $payloadPath)) {
 	throw 'The Retail payload is missing. Extract the complete HitmanCounter release ZIP before running this installer.'
 }
 
-$retailPath = Get-GameRetailPath -SelectedPath $GamePath
+if ($Store -eq 'Auto') {
+	$storeMarker = Join-Path $PSScriptRoot 'INSTALLER-STORE.txt'
+	if (Test-Path -LiteralPath $storeMarker) {
+		$Store = (Get-Content -LiteralPath $storeMarker -Raw).Trim()
+		if ($Store -notin @('Steam', 'EGS')) {
+			throw "Unknown launcher '$Store' in '$storeMarker'. Expected Steam or EGS."
+		}
+	}
+}
+
+$retailPath = Get-GameRetailPath -SelectedPath $GamePath -Launcher $Store
 
 Write-Host ''
 Write-Host 'Hitman Counter installer' -ForegroundColor Cyan
+Write-Host "Launcher: $Store"
 Write-Host "Game folder: $retailPath"
 Write-Host 'The ZHM Mod SDK loader and HitmanCounter will be installed or updated.'
 Write-Host 'This package does not include the SDK sample mods. Existing unrelated game files and mods are left untouched.'

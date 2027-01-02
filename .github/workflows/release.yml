@@ -66,7 +66,7 @@ jobs:
           cmake --build _build/release --target HitmanCounter --parallel 4
           if ($LASTEXITCODE -ne 0) { throw 'HitmanCounter compilation failed.' }
 
-      - name: Assemble portable game installer
+      - name: Assemble storefront installers
         shell: pwsh
         run: |
           $sdkRuntime = Join-Path $env:GITHUB_WORKSPACE '_sdk-runtime'
@@ -89,12 +89,18 @@ jobs:
           if (-not (Test-Path -LiteralPath (Join-Path $retailPayload 'mods\HitmanCounter.dll'))) { throw 'The mod DLL is missing from the package.' }
           if ((Get-ChildItem -LiteralPath $modDirectory -File).Count -ne 1) { throw 'The package must contain only HitmanCounter in Retail/mods.' }
 
-          $archivePath = Join-Path $env:GITHUB_WORKSPACE 'HitmanCounter.zip'
-          Compress-Archive -Path (Join-Path $packageRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal
+          foreach ($store in @('Steam', 'EGS')) {
+              Set-Content -LiteralPath (Join-Path $packageRoot 'INSTALLER-STORE.txt') -Value $store -Encoding ascii
+              $archiveName = if ($store -eq 'EGS') { 'HitmanCounter-EGS.zip' } else { 'HitmanCounter.zip' }
+              $archivePath = Join-Path $env:GITHUB_WORKSPACE $archiveName
+              Compress-Archive -Path (Join-Path $packageRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal
+          }
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: HitmanCounter.zip
+          files: |
+            HitmanCounter.zip
+            HitmanCounter-EGS.zip
           fail_on_unmatched_files: true
